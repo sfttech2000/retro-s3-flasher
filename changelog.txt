@@ -1,5 +1,8 @@
 # Retro S3 - what is new
 
+## [1.0.1] - 2026-11-27
+- โลโก้ร้าน sfttech2000 ตอนเปิดเครื่อง พร้อมชื่อและเลขเวอร์ชัน
+
 ## [1.0.0] - 2026-11-27
 - เวอร์ชันแรกที่ติดตั้งผ่านเว็บได้
 - เล่นเกม Game Boy, Game Boy Color, NES/Famicom, Master System, Game Gear, SG-1000 จากการ์ด microSD
