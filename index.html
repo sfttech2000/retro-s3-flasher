@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retro S3 Installer</title>
+<meta name="description" content="ติดตั้ง Retro S3 เครื่องเล่นเกมย้อนยุค (Game Boy, GBC, NES, Master System, Game Gear, SG-1000) บนบอร์ด ESP32-S3 จอ 2.8 นิ้ว ผ่านเบราว์เซอร์">
+<meta property="og:title" content="Retro S3 — เครื่องเล่นเกมย้อนยุคจาก ESP32-S3 + จอยบลูทูธ">
+<meta property="og:description" content="เปลี่ยนบอร์ด ESP32-S3 จอ 2.8 นิ้ว ให้เป็นเครื่องเล่นเกมพกพา ใช้จอยบลูทูธ อ่านเกมจาก microSD มีสูตรโกงในตัว ติดตั้งผ่านเบราว์เซอร์ ฟรีและเปิดซอร์ส">
+<meta property="og:image" content="img/03_nes_nova_the_squirrel.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #f3f0fa; --paper: #fff; --ink: #1d1630; --muted: #625a78; --line: #ddd5ee;
+  --accent: #7c3aed; --accent-ink: #fff; --sun: #d9840a; --ok: #1f9d55; --bad: #c0392b;
+  --warn-bg: #fdf1e2; --tip-bg: #ece5fb; --track: #e2daf2;
+  --display: "Bai Jamjuree", "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --body: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d0a16; --paper: #161124; --ink: #ebe6f5; --muted: #9b92b3; --line: #2a2240;
+          --accent: #a78bfa; --accent-ink: #120d20; --sun: #f5c542; --ok: #30d158; --bad: #ff6b5e;
+          --warn-bg: #2a1d0c; --tip-bg: #211936; --track: #2a2240; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16.5px/1.7 var(--body);
+       padding: 0 max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); }
+main { max-width: 680px; margin: 0 auto; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+header { padding-top: 28px; display: grid; gap: 8px; }
+.kicker { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1, h2 { font-family: var(--display); line-height: 1.25; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(26px, 7vw, 36px); }
+h1 span { color: var(--accent); }
+h2 { font-size: 19px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.hero { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); image-rendering: pixelated; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tags span { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--tip-bg); color: var(--accent); }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.card > * { min-width: 0; }
+ol, ul { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 460px) { .choice { grid-template-columns: 1fr; } }
+.choice label { border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; min-width: 0; }
+.choice input { accent-color: var(--accent); }
+.choice label:has(input:checked) { border-color: var(--accent); }
+.choice label.danger:has(input:checked) { border-color: var(--bad); }
+.choice b { font-family: var(--display); }
+.btn { appearance: none; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink);
+       font: 600 18px var(--body); padding: 14px 18px; cursor: pointer; width: 100%; text-align: center; text-decoration: none; display: block; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.btn.ghost { background: var(--track); color: var(--ink); font-size: 16px; padding: 10px; }
+.btnrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.btnrow .code { display: flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: 10px; border: 2px solid var(--accent);
+                color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.btnrow .code svg { width: 20px; height: 20px; }
+.bar { height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+#status { font-weight: 600; overflow-wrap: anywhere; }
+#status.ok { color: var(--ok); }
+#status.bad { color: var(--bad); }
+.box { border-radius: 10px; padding: 12px 14px; }
+.warn { background: var(--warn-bg); }
+.tip { background: var(--tip-bg); }
+details summary { cursor: pointer; color: var(--muted); }
+pre#log { margin: 8px 0 0; max-height: 220px; overflow: auto; font: 12px/1.5 Consolas, monospace; white-space: pre-wrap;
+          background: var(--bg); border-radius: 8px; padding: 8px; overflow-wrap: anywhere; }
+select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); max-width: 100%; }
+a { color: var(--accent); }
+code { font: 14px Consolas, monospace; background: var(--tip-bg); padding: 1px 6px; border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+td, th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.shots figure { margin: 0; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line); image-rendering: pixelated; }
+.shots figcaption { font-size: 13px; color: var(--muted); padding-top: 4px; }
+.links { display: grid; gap: 8px; }
+.links a { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; }
+.links a span { color: var(--muted); font-size: 14px; }
+li, p { overflow-wrap: anywhere; }
+footer { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="kicker">Retro S3 · ESP32-S3 retro handheld</div>
+    <h1>ติดตั้ง <span>Retro S3</span> ผ่านเบราว์เซอร์</h1>
+    <img class="hero" src="img/03_nes_nova_the_squirrel.jpg" alt="Retro S3 กำลังเล่นเกม NES Nova the Squirrel" width="640" height="480">
+    <p class="muted">เปลี่ยนบอร์ด <b>ESP32-S3 จอ 2.8 นิ้ว</b> ให้เป็นเครื่องเล่นเกมย้อนยุค เล่นด้วย<b>จอยบลูทูธ</b> อ่านเกมจากการ์ด <b>microSD</b> มีสูตรโกงในตัวเครื่อง ติดตั้งครั้งแรกหรืออัปเดตจาก<b>คอมพิวเตอร์</b> (Chrome หรือ Edge) หรือ<b>มือถือ Android</b> (Chrome กับสาย OTG) ไม่ต้องลงโปรแกรม</p>
+    <div class="tags"><span>เวอร์ชัน <b id="ver">…</b></span><span>ฟรี</span><span>โอเพนซอร์ส</span><span>Game Boy / GBC</span><span>NES</span><span>Master System / Game Gear / SG-1000</span><span>จอยบลูทูธ</span><span>สูตรโกง 80,000+</span></div>
+  </header>
+
+  <div class="box warn"><b>ไม่มีเกมมาให้ในเครื่อง</b> ใส่ไฟล์เกม (รอม) ที่คุณมีสิทธิ์ใช้เองลงการ์ด microSD · ภาพตัวอย่างในหน้านี้เป็นเกม homebrew ที่แจกฟรี</div>
+
+  <div id="unsupported" class="box warn" hidden><b>เบราว์เซอร์นี้ใช้ไม่ได้</b><br>เปิดหน้านี้ด้วย Google Chrome หรือ Microsoft Edge บนคอม หรือ Chrome บนมือถือ Android · iPhone และ iPad ติดตั้งไม่ได้ (Apple ไม่เปิดให้เว็บใช้พอร์ต USB)</div>
+
+  <section class="card">
+    <h2>สิ่งที่ต้องมี</h2>
+    <ul>
+      <li>บอร์ด <b>2.8" ESP32-S3 Display</b> ของ LCDwiki / Hosyond (รุ่น <code>ES3C28P</code> จอ ILI9341 ทัชสกรีน มีลำโพงในตัว, flash 16MB, PSRAM 8MB) · หลังบอร์ดเขียนว่า “2.8" LCD Display ESP32-S3 240x320 Capacitive Touch” · บอร์ด Waveshare หน้าตาคล้ายกันแต่ขาต่างกัน ใช้ไม่ได้</li>
+      <li><b>จอยบลูทูธ</b> แบบ BLE: ปุ่มตั้งไว้สำหรับ <b>ShanWan Q36</b> (เปิดโหมด BLE ด้วย L + X + Home) · จอยรุ่นอื่นอาจต่อได้แต่ปุ่มสลับกัน</li>
+      <li><b>การ์ด microSD ฟอร์แมต FAT32</b> (ไม่เกิน 32GB สะดวกสุด) · การ์ดของ R36S / R36H ใช้ตรงๆ ไม่ได้ (exFAT หลายพาร์ทิชัน) ก๊อปโฟลเดอร์เกมมาใส่การ์ดใบใหม่</li>
+      <li>สาย USB-C ที่ส่งข้อมูลได้</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>1. เสียบบอร์ด</h2>
+    <ol>
+      <li>เสียบสาย USB-C เข้าบอร์ด (บอร์ดใช้ USB ในตัวชิป ไม่ต้องลงไดรเวอร์)</li>
+      <li><b>คอม:</b> ปิดโปรแกรมอื่นที่อาจใช้พอร์ต เช่น Arduino IDE, PlatformIO, Serial Monitor</li>
+      <li><b>มือถือ:</b> ใช้สาย USB-C ↔ USB-C หรือหัวแปลง OTG (OPPO, realme, vivo บางรุ่นต้องเปิด “การเชื่อมต่อ OTG” ในตั้งค่าก่อน)</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>2. เลือกแบบติดตั้ง</h2>
+    <div class="choice">
+      <label><span><input type="radio" name="mode" value="keep" checked> <b>อัปเดต / ลงครั้งแรก</b></span><span class="muted" style="font-size:14px">ค่าเสียง ความสว่าง จอ ยังอยู่</span></label>
+      <label class="danger"><span><input type="radio" name="mode" value="erase"> <b>ล้างเครื่องแล้วลงใหม่</b></span><span class="muted" style="font-size:14px">ค่าตั้งกลับเป็นค่าเริ่มต้น</span></label>
+    </div>
+    <p class="muted" style="font-size:14px">เซฟเกม สูตรโกงที่ตั้งไว้ และไฟล์ในการ์ด microSD <b>ไม่ถูกแตะ</b> ไม่ว่าเลือกแบบไหน</p>
+  </section>
+
+  <section class="card">
+    <h2>3. ติดตั้ง</h2>
+    <div class="btnrow">
+      <button class="btn" id="go">เชื่อมต่อบอร์ดและติดตั้ง</button>
+      <a class="code" href="https://github.com/sfttech2000/esp32s3_bb_emulator" target="_blank" rel="noopener" title="ดูซอร์สโค้ดบน GitHub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>โค้ด</a>
+    </div>
+    <button class="btn ghost" id="probe">ตรวจการเชื่อมต่อ (ไม่เขียนอะไรลงบอร์ด)</button>
+    <div class="bar" aria-hidden="true"><div id="bar"></div></div>
+    <p id="status" class="muted">กดปุ่มแล้วเลือกบอร์ด (ชื่อมักเป็น “USB JTAG/serial debug unit” หรือ COM) แล้วกดเชื่อมต่อ</p>
+    <div class="box tip">ใช้เวลาประมาณ 1–2 นาที (แบบล้างเครื่อง 3–4 นาที) อย่าถอดสายหรือปิดจอมือถือระหว่างนี้
+      <br><b>ค้างที่ “กำลังเชื่อมต่อ” หรือขึ้นสีแดง:</b> ทำให้บอร์ดเข้าโหมดแฟลชด้วยมือ แล้วกดติดตั้งใหม่
+      <ol style="margin-top:4px">
+        <li>กดปุ่ม <b>BOOT</b> บนบอร์ดค้างไว้ (อย่าปล่อย)</li>
+        <li>กดปุ่ม <b>RESET</b> แล้วปล่อย 1 ครั้ง</li>
+        <li>ปล่อยปุ่ม <b>BOOT</b></li>
+        <li>รีเฟรชหน้านี้ แล้วกด “เชื่อมต่อบอร์ดและติดตั้ง” ใหม่ · ติดตั้งเสร็จแล้วกด RESET อีกครั้งเพื่อเริ่มเครื่อง</li>
+      </ol></div>
+    <details><summary>ตั้งค่าขั้นสูง / บันทึกการทำงาน</summary>
+      <p style="margin-top:8px">วิธีเชื่อมต่อ <select id="conn"><option value="auto" selected>อัตโนมัติ</option><option value="serial">Web Serial (คอม)</option><option value="usb">WebUSB (มือถือ Android)</option></select> <span id="connnow" class="muted"></span></p>
+      <p>ความเร็ว <select id="baud"><option value="460800" selected>460800 (เร็ว)</option><option value="115200">115200 (ถ้าแบบเร็วไม่ผ่าน)</option></select></p>
+      <button class="btn ghost" id="copylog" type="button" style="font-size:15px;padding:8px;margin-top:8px">คัดลอกบันทึก</button>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>หลังติดตั้ง</h2>
+    <ol>
+      <li>ใส่เกมลงการ์ด microSD เป็นโฟลเดอร์ตามเครื่อง ที่รากการ์ดหรือใน <code>/roms</code> ก็ได้ · ใส่ <code>.zip</code> ได้เลยไม่ต้องแตก</li>
+      <li>เสียบการ์ดแล้วกด RESET · หน้ารายการเกมจะขึ้น</li>
+      <li>เปิดจอยโหมด BLE (Q36: กด <b>L + X + Home</b> ค้างจนไฟกะพริบ) ปุ่ม <b>BT</b> มุมซ้ายล่างเป็นสีเขียวเมื่อต่อติด</li>
+    </ol>
+    <table>
+      <tr><th>เครื่อง</th><th>ชื่อโฟลเดอร์</th><th>ไฟล์</th></tr>
+      <tr><td>Game Boy</td><td><code>gb</code> <code>sgb</code></td><td>.gb .zip</td></tr>
+      <tr><td>Game Boy Color</td><td><code>gbc</code></td><td>.gbc .zip</td></tr>
+      <tr><td>NES / Famicom</td><td><code>nes</code> <code>famicom</code> <code>fc</code></td><td>.nes .zip</td></tr>
+      <tr><td>Master System</td><td><code>mastersystem</code> <code>sms</code></td><td>.sms .zip</td></tr>
+      <tr><td>Game Gear</td><td><code>gamegear</code> <code>gg</code></td><td>.gg .zip</td></tr>
+      <tr><td>SG-1000</td><td><code>sg-1000</code></td><td>.sg .zip</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>ทำอะไรได้บ้าง</h2>
+    <div class="shots">
+      <figure><img src="img/01_game_list.jpg" alt="หน้ารายการเกมพร้อมภาพปก" loading="lazy" width="640" height="480"><figcaption>รายการเกม + ภาพปก</figcaption></figure>
+      <figure><img src="img/04_gbc_ucity.jpg" alt="เล่นเกม Game Boy Color uCity" loading="lazy" width="640" height="480"><figcaption>Game Boy Color</figcaption></figure>
+      <figure><img src="img/06_game_menu.jpg" alt="เมนูในเกม" loading="lazy" width="640" height="480"><figcaption>เมนูในเกม</figcaption></figure>
+      <figure><img src="img/07_cheats.jpg" alt="หน้าสูตรโกง" loading="lazy" width="640" height="480"><figcaption>สูตรโกง</figcaption></figure>
+      <figure><img src="img/08_cheat_keyboard.jpg" alt="แป้นพิมพ์บนจอ" loading="lazy" width="640" height="480"><figcaption>พิมพ์โค้ด / ค้นหาเกม</figcaption></figure>
+      <figure><img src="img/05_nes_level_select.jpg" alt="เกม NES Nova the Squirrel หน้าเลือกด่าน" loading="lazy" width="640" height="480"><figcaption>NES</figcaption></figure>
+    </div>
+    <ul>
+      <li><b>เกม:</b> Game Boy, Game Boy Color, NES/Famicom, Master System, Game Gear, SG-1000 · เต็ม 60 fps เกือบทุกเกม มีเสียงจากลำโพงในบอร์ด</li>
+      <li><b>รายการเกม:</b> เล่นล่าสุด, รายการโปรด, ค้นหาชื่อจากทุกเครื่อง, กระโดดตามตัวอักษร, ภาพปก (จากโฟลเดอร์ <code>downloaded_images</code> แบบการ์ด R36S หรือ <code>/covers</code>)</li>
+      <li><b>ในเกม:</b> เซฟ/โหลดสเตต, ออกแล้วเข้าใหม่เล่นต่อจากจุดเดิม, เร่งเกม (L2/R2), ปรับเสียง (L/R), ขนาดภาพ 3 แบบ, พาเลตสี</li>
+      <li><b>สูตรโกง:</b> มีคลังสูตร 80,000+ สูตร 4,600+ เกมในเครื่อง หาเกมจากรหัส CRC ของรอมเอง หาไม่เจอเลือกจากชื่อใกล้เคียง หรือพิมพ์โค้ดเอง (Game Genie, GameShark, Action Replay)</li>
+      <li><b>ทำไม่ได้:</b> GBA, SNES, PS1 (ชิปไม่แรงพอ)</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>คู่มือ</h2>
+    <div class="links">
+      <a href="guide.txt">คู่มือการใช้งาน ปุ่มทั้งหมด (ภาษาไทย) <span>เปิดอ่าน ›</span></a>
+      <a href="changelog.txt">มีอะไรใหม่ (Changelog) <span>เปิดอ่าน ›</span></a>
+      <a href="https://github.com/sfttech2000/esp32s3_bb_emulator" target="_blank" rel="noopener">ซอร์สโค้ด (GitHub, GPLv2) <span>เปิด ›</span></a>
+    </div>
+  </section>
+
+  <footer>
+    <p>Retro S3 · by tee &amp; claude · แจกฟรี เจอบั๊กแจ้งได้พร้อมเลขเวอร์ชัน (ขึ้นตอนเปิดเครื่อง)</p>
+    <p>ตัวจำลองเครื่องจาก <a href="https://github.com/ducalex/retro-go">retro-go</a> (gnuboy, nofrendo, SMS Plus; GPLv2) · คลังสูตรโกงจาก <a href="https://github.com/libretro/libretro-database">libretro-database</a> (CC BY-SA 4.0) · ซอร์สทั้งหมด <a href="https://github.com/sfttech2000/esp32s3_bb_emulator">GPLv2</a></p>
+    <p>ภาพตัวอย่าง: <a href="https://github.com/NovaSquirrel/NovaTheSquirrel">Nova the Squirrel</a> โดย NovaSquirrel (GPL-3.0) และ <a href="https://github.com/AntonioND/ucity">µCity</a> โดย AntonioND (ภาพ CC BY-SA 4.0) · Game Boy, NES, Master System, Game Gear เป็นเครื่องหมายการค้าของเจ้าของ โปรเจคนี้ไม่เกี่ยวข้องกับบริษัทเหล่านั้น</p>
+    <p>หน้านี้นับแค่จำนวนครั้งที่ติดตั้งสำเร็จ (+1) ไม่เก็บข้อมูลใดๆ ของคุณ · ใช้ esptool-js (Apache-2.0) ของ Espressif ดู <a href="mobile/esptool-js/LICENSE">LICENSE</a></p>
+  </footer>
+</main>
+
+<script type="module">
+import { ESPLoader, Transport } from './mobile/esptool-js/esptool.js?v=1';
+import { Ch340Port, CH34X_FILTERS } from './mobile/ch340-webusb.js?v=4';
+import { CdcAcmPort, CDC_FILTERS } from './mobile/cdc-acm-webusb.js?v=2';
+
+const $ = (id) => document.getElementById(id);
+const logEl = $('log');
+const log = (t) => { logEl.textContent += t + '\n'; logEl.scrollTop = logEl.scrollHeight; };
+const status = (t, cls = '') => { const s = $('status'); s.textContent = t; s.className = cls || 'muted'; };
+const bar = (f) => { $('bar').style.width = Math.round(f * 100) + '%'; };
+
+// Android: Chrome's Web Serial lists only Bluetooth devices, so the board goes over WebUSB (the S3's
+// own USB is a CDC-ACM device). Computers: Web Serial.
+const isAndroid = /Android/i.test(navigator.userAgent);
+const useUsb = () => {
+  const m = $('conn').value;
+  if (m !== 'auto') return m === 'usb';
+  return isAndroid || !('serial' in navigator);
+};
+const showConn = () => { $('connnow').textContent = useUsb() ? '(ใช้ WebUSB)' : '(ใช้ Web Serial)'; };
+$('conn').addEventListener('change', showConn);
+showConn();
+if (!navigator.usb && !('serial' in navigator)) {
+  $('unsupported').hidden = false;
+  $('go').disabled = true;
+  $('probe').disabled = true;
+}
+
+async function pickPort() {
+  if (useUsb()) {
+    const dev = await navigator.usb.requestDevice({ filters: [...CDC_FILTERS, ...CH34X_FILTERS] });
+    log(`USB ${dev.manufacturerName || ''} ${dev.productName || ''} (${dev.vendorId.toString(16)}:${dev.productId.toString(16)})`);
+    const isCdc = CDC_FILTERS.some((f) => f.vendorId === dev.vendorId && f.productId === dev.productId);
+    const p = isCdc ? new CdcAcmPort(dev) : new Ch340Port(dev);
+    p.onLog = log;
+    return p;
+  }
+  const p = await navigator.serial.requestPort();
+  const i = p.getInfo();
+  log(`Web Serial ${i.usbVendorId ? i.usbVendorId.toString(16) + ':' + (i.usbProductId || 0).toString(16) : ''}`);
+  return p;
+}
+
+fetch('manifest.json', { cache: 'no-cache' }).then((r) => r.json()).then((m) => { $('ver').textContent = m.version; }).catch(() => {});
+
+async function fetchBin(path) {
+  const r = await fetch(path, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`โหลด ${path} ไม่ได้ (${r.status})`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+$('go').addEventListener('click', async () => {
+  const erase = document.querySelector('input[name=mode]:checked').value === 'erase';
+  if (erase && !window.confirm('ล้างเครื่อง: ค่าตั้งของเครื่องกลับเป็นค่าเริ่มต้น (เซฟเกมในการ์ดไม่หาย) ต่อไหม?')) return;
+  const baud = parseInt($('baud').value, 10);
+  let port = null, transport = null;
+  $('go').disabled = true;
+  bar(0);
+  logEl.textContent = '';
+  try {
+    status('เลือกบอร์ด...');
+    const picked = await pickPort();
+
+    status('กำลังโหลดไฟล์เฟิร์มแวร์...');
+    const m = await (await fetch('manifest.json', { cache: 'no-cache' })).json();
+    // boot part at 0x0, the app at 0xe000, the cheat pack at 0x610000: the settings in NVS
+    // (0x9000-0xDFFF) between them are left alone
+    const files = [];
+    for (const p of m.builds[0].parts) files.push({ data: await fetchBin(p.path), address: p.offset });
+    log(`Retro S3 ${m.version}: ` + files.map((f) => `0x${f.address.toString(16)} ${f.data.length} B`).join(', ') + (erase ? ' (erase all)' : ''));
+
+    status('กำลังเชื่อมต่อบอร์ด...');
+    port = picked;
+    transport = new Transport(port, false);
+    const terminal = { clean() {}, writeLine: log, write: (t) => log(t) };
+    // the S3's own USB (USB Serial/JTAG) uses esptool-js's own reset; these two are for USB-serial chips
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const classicReset = (t, delay) => ({
+      reset: async () => {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+        await sleep(100);
+        await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+        await sleep(delay);
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      },
+    });
+    const hardReset = () => ({
+      reset: async () => {
+        await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+        await sleep(100);
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      },
+    });
+    const loader = new ESPLoader({ transport, baudrate: baud, romBaudrate: 115200, terminal, debugLogging: true,
+                                   resetConstructors: { classicReset, hardReset } });
+    const chip = await loader.main();
+    log('chip: ' + chip);
+    if (loader.chip.CHIP_NAME !== 'ESP32-S3') throw new Error('ไม่ใช่บอร์ด ESP32-S3: ' + chip);
+    // the partition table needs 16MB of flash: stop before writing anything on a smaller one
+    const flash = await loader.detectFlashSize();
+    log('flash: ' + flash);
+    if (!['16MB', '32MB', '64MB', '128MB'].includes(flash)) throw new Error('บอร์ดนี้มี flash ' + flash + ' ต้องเป็น 16MB');
+
+    status(erase ? 'กำลังล้าง flash ทั้งหมด 1–2 นาที แถบจะนิ่งที่ 0% จนล้างเสร็จ แล้วค่อยเริ่มเขียน... อย่าถอดสาย' : 'กำลังเขียนเฟิร์มแวร์และคลังสูตรโกง... อย่าถอดสาย');
+    const total = files.reduce((a, f) => a + f.data.length, 0);
+    const before = files.map((f, i) => files.slice(0, i).reduce((a, g) => a + g.data.length, 0));
+    await loader.writeFlash({
+      fileArray: files, flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: erase, compress: true,
+      reportProgress: (i, written, size) => bar((before[i] + written) / total),
+    });
+    bar(1);
+    // +1 install, nothing about you: counted once the program is written (the restart below can fail on
+    // some boards / phones although the board is fine) · only on the real site, not a local test copy
+    if (location.hostname.endsWith('github.io')) {
+      fetch('https://sft-count.sft-unlock.workers.dev/hit/retro-s3-flasher/installs').catch(() => {});
+      fetch('https://abacus.jasoncameron.dev/hit/retro-s3-flasher/installs').catch(() => {});
+    } else log('(test copy: install not counted)');
+    status('กำลังเริ่มเครื่องใหม่...');
+    try { await loader.after('hard_reset'); } catch (e) { log('reset: ' + (e && e.message ? e.message : e)); }
+    status('ติดตั้งเสร็จแล้ว ถ้าจอยังดำอยู่ กดปุ่ม RESET บนบอร์ด 1 ครั้ง แล้วทำตาม “หลังติดตั้ง” ด้านล่าง', 'ok');
+  } catch (e) {
+    console.error(e);
+    log('ERROR: ' + (e && e.message ? e.message : e));
+    if (port && port.rxBytes !== undefined) log(`usb rx ${port.rxBytes} B, tx ${port.txBytes} B`);
+    if (e && e.name === 'NotFoundError') status('ไม่ได้เลือกบอร์ด ถ้าไม่เห็นบอร์ดในรายการ ลองเปลี่ยนสาย หรือทำให้บอร์ดเข้าโหมดแฟลชด้วยมือ (ดูกล่องด้านบน)', 'bad');
+    else status('ติดตั้งไม่สำเร็จ: ' + (e && e.message ? e.message : e) + ' ลองใหม่ หรือเลือกความเร็ว 115200 ในตั้งค่าขั้นสูง', 'bad');
+  } finally {
+    try { if (transport) await transport.disconnect(); else if (port) await port.close(); } catch (e) { /* closed */ }
+    $('go').disabled = false;
+  }
+});
+
+$('copylog').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(logEl.textContent);
+    $('copylog').textContent = 'คัดลอกแล้ว วางในแชตได้เลย';
+  } catch (e) {
+    const r = document.createRange();
+    r.selectNodeContents(logEl);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    $('copylog').textContent = 'เลือกข้อความแล้ว กดคัดลอกค้างไว้';
+  }
+});
+
+const printable = (t) => Array.from(t, (c) => {
+  const n = c.charCodeAt(0);
+  return n === 10 || n === 13 || (n >= 32 && n < 127) ? c : '.';
+}).join('');
+
+// connection check: a normal restart (boot text proves reading works), then one with IO0 low
+$('probe').addEventListener('click', async () => {
+  $('probe').disabled = true;
+  logEl.textContent = '';
+  document.querySelector('details').open = true;
+  let port = null;
+  try {
+    port = await pickPort();
+    await port.open({ baudRate: 115200 });
+    const reader = port.readable.getReader();
+    const dec = new TextDecoder('latin1');
+    let text = '';
+    (async () => { try { for (;;) { const { value, done } = await reader.read(); if (done) break; text += dec.decode(value); } } catch (e) {} })();
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const pulse = async (io0low) => {
+      await port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await wait(120);
+      await port.setSignals({ dataTerminalReady: io0low, requestToSend: false });
+      await wait(io0low ? 400 : 1500);
+      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    };
+    status('ทดสอบ 1: เริ่มบอร์ดใหม่แบบปกติ...');
+    await pulse(false);
+    await wait(500);
+    log('--- normal boot (' + text.length + ' chars) ---');
+    log(printable(text.slice(0, 600)));
+    const normalOk = /boot:0x/.test(text);
+    text = '';
+    status('ทดสอบ 2: เข้าโหมดแฟลช...');
+    await pulse(true);
+    await wait(300);
+    log('--- download mode (' + text.length + ' chars) ---');
+    log(printable(text.slice(0, 400)));
+    const dlOk = /waiting for download/.test(text);
+    await reader.cancel().catch(() => {});
+    if (port.rxBytes !== undefined) log(`usb rx ${port.rxBytes} B`);
+    status(normalOk ? (dlOk ? 'อ่านข้อมูลได้ และเข้าโหมดแฟลชได้ พร้อมติดตั้ง' : 'อ่านข้อมูลได้ แต่เข้าโหมดแฟลชเองไม่ได้: กด BOOT ค้าง → กด RESET แล้วปล่อย → ปล่อย BOOT แล้วกดติดตั้ง')
+                    : 'ไม่ได้รับข้อมูลจากบอร์ด (ดูบันทึกด้านล่าง)', normalOk && dlOk ? 'ok' : 'bad');
+  } catch (e) {
+    log('ERROR: ' + (e && e.message ? e.message : e));
+    status('ตรวจไม่สำเร็จ: ' + (e && e.message ? e.message : e), 'bad');
+  } finally {
+    try { if (port) await port.close(); } catch (e) {}
+    $('probe').disabled = false;
+  }
+});
+</script>
+</body>
+</html>
